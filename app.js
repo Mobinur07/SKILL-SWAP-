@@ -9,10 +9,12 @@
 
   const Seed = global.SkillSwapSeed;
   const Domain = global.SkillSwapDomain;
+  const VALID_THEMES = ['paper', 'sage', 'midnight', 'dusk'];
 
   const ui = {
     state: null,
     currentView: 'marketplace',
+    lastKnownBalance: null,
     filters: {
       search: '',
       category: 'All',
@@ -74,21 +76,30 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
+  function normalizeTheme(raw) {
+    if (raw === 'light') return 'paper';
+    if (raw === 'dark') return 'midnight';
+    return VALID_THEMES.includes(raw) ? raw : 'paper';
+  }
+
   function initTheme() {
-    let saved = 'light';
+    let saved = 'paper';
     try {
-      saved = global.localStorage.getItem(Seed.THEME_STORAGE_KEY) || 'light';
+      saved = normalizeTheme(global.localStorage.getItem(Seed.THEME_STORAGE_KEY));
     } catch (_err) {
-      saved = 'light';
+      saved = 'paper';
     }
     applyTheme(saved);
   }
 
   function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    els.themeIcon.textContent = theme === 'dark' ? '☀️' : '🌙';
+    const resolved = normalizeTheme(theme);
+    document.documentElement.setAttribute('data-theme', resolved);
+    if (els.themeSelect) {
+      els.themeSelect.value = resolved;
+    }
     try {
-      global.localStorage.setItem(Seed.THEME_STORAGE_KEY, theme);
+      global.localStorage.setItem(Seed.THEME_STORAGE_KEY, resolved);
     } catch (_err) {
       // Ignore storage errors
     }
@@ -135,6 +146,13 @@
     ).length;
 
     els.navBalanceBadge.textContent = `${bal} cr`;
+    if (ui.lastKnownBalance !== null && ui.lastKnownBalance !== bal) {
+      els.navBalanceBadge.classList.remove('pop');
+      void els.navBalanceBadge.offsetWidth;
+      els.navBalanceBadge.classList.add('pop');
+    }
+    ui.lastKnownBalance = bal;
+
     els.navSessionsBadge.textContent = `${activeBookings.length}/${Seed.MAX_ACTIVE_BOOKINGS}`;
     els.navMentorBadge.hidden = mentorReadyCount === 0;
     els.navMentorBadge.textContent = `${mentorReadyCount} due`;
@@ -164,7 +182,7 @@
         </div>
         <div class="mini-stat">
           <span class="mini-stat-value">${activeCount}/${Seed.MAX_ACTIVE_BOOKINGS}</span>
-          <span class="mini-stat-label">Active Booked</span>
+          <span class="mini-stat-label">Booked</span>
         </div>
         <div class="mini-stat">
           <span class="mini-stat-value">${mentoredCompleted}</span>
@@ -243,7 +261,7 @@
     }
 
     els.marketplaceGrid.innerHTML = offers
-      .map((offer) => {
+      .map((offer, idx) => {
         const isOwn = offer.mentorId === member.id;
         const slotBadge = offer.isFullyBooked
           ? `<span class="badge badge-full">Fully Booked</span>`
@@ -262,11 +280,11 @@
         } else if (offer.isFullyBooked) {
           actionHtml = `<button type="button" class="btn btn-secondary btn-sm" disabled title="No open future slots remain">Fully Booked</button>`;
         } else {
-          actionHtml = `<button type="button" class="btn btn-primary btn-sm" data-book-offer="${escapeHtml(offer.id)}">Select Slot &amp; Book</button>`;
+          actionHtml = `<button type="button" class="btn btn-primary btn-sm" data-book-offer="${escapeHtml(offer.id)}">Select Slot</button>`;
         }
 
         return `
-          <article class="card offer-card">
+          <article class="card offer-card" style="--stagger:${Math.min(idx, 10)}">
             <div>
               <div class="offer-badges">
                 <span class="badge badge-category">${escapeHtml(offer.category)}</span>
@@ -337,7 +355,7 @@
 
     els.bookingGuardSummary.innerHTML = `
       <span class="badge ${balance > 0 ? 'badge-open' : 'badge-full'}">Balance: ${balance} cr</span>
-      <span class="badge ${activeBookings.length >= Seed.MAX_ACTIVE_BOOKINGS ? 'badge-full' : 'badge-category'}">Active Bookings: ${activeBookings.length}/${Seed.MAX_ACTIVE_BOOKINGS}</span>
+      <span class="badge ${activeBookings.length >= Seed.MAX_ACTIVE_BOOKINGS ? 'badge-full' : 'badge-category'}">Active: ${activeBookings.length}/${Seed.MAX_ACTIVE_BOOKINGS}</span>
     `;
 
     const selectedVm = allVms.find((o) => o.id === ui.selectedOfferId);
@@ -364,7 +382,8 @@
         <span><strong>Cost:</strong> ${selectedVm.creditCost} credit${selectedVm.creditCost === 1 ? '' : 's'}</span>
         <span><strong>Rating:</strong> ${selectedVm.ratingCount > 0 ? `★ ${selectedVm.averageRating.toFixed(1)} (${selectedVm.ratingCount})` : 'New'}</span>
       </div>
-      ${isOwn ? '<div class="info-banner" style="margin-top:12px;margin-bottom:0">Note: Members cannot book their own offers. Trying to confirm will display the rule block.</div>' : ''}
+      ${isOwn ? '<div class="info-banner" style="margin-top:12px;margin-bottom:0">Members cannot book their own offers. Confirming will show the blocked rule message.</div>' : ''}
+      ${!isOwn && selectedVm.isFullyBooked ? '<div class="info-banner" style="margin-top:12px;margin-bottom:0">This offer is currently Fully Booked (0 open future slots).</div>' : ''}
     `;
 
     if (selectedVm.sortedSlots.length === 0) {
@@ -392,7 +411,7 @@
           } else if (isPast) {
             statusBadge = '<span class="badge badge-level">Past</span>';
           } else if (hasOverlap && !isOwn) {
-            statusBadge = '<span class="badge badge-own">Overlaps Your Schedule</span>';
+            statusBadge = '<span class="badge badge-own">Overlaps Schedule</span>';
           }
 
           return `
@@ -404,7 +423,7 @@
               <div>
                 <div class="slot-time-main">${escapeHtml(Domain.formatDateTime(slot.startMs))}</div>
                 <div class="slot-time-sub">
-                  ${selectedVm.durationMinutes} min session • ${escapeHtml(Domain.formatRelativeTimeUntil(slot.startMs, nowMs))}
+                  ${selectedVm.durationMinutes} min • ${escapeHtml(Domain.formatRelativeTimeUntil(slot.startMs, nowMs))}
                 </div>
               </div>
               <div>${statusBadge}</div>
@@ -424,10 +443,10 @@
 
     const chosenSlot = selectedVm.sortedSlots.find((s) => s.id === ui.selectedSlotId);
     if (chosenSlot) {
-      els.bookingSelectionPreview.innerHTML = `Selected: <strong>${escapeHtml(Domain.formatDateTime(chosenSlot.startMs))}</strong> (${selectedVm.creditCost} credits)`;
+      els.bookingSelectionPreview.innerHTML = `Selected: <strong>${escapeHtml(Domain.formatDateTime(chosenSlot.startMs))}</strong> (${selectedVm.creditCost} cr)`;
       els.confirmBookingBtn.disabled = false;
     } else {
-      els.bookingSelectionPreview.textContent = 'Select a time slot above to book.';
+      els.bookingSelectionPreview.textContent = 'Select a slot above to book.';
       els.confirmBookingBtn.disabled = true;
     }
 
@@ -495,25 +514,25 @@
     const ledgerNet = fullLedger.reduce((s, e) => s + e.amount, 0);
 
     els.walletSummaryCards.innerHTML = `
-      <div class="card stat-card">
+      <div class="card stat-card" style="--stagger:0">
         <div class="stat-label">Current Balance</div>
-        <div class="stat-value">${balance} credits</div>
-        <div class="stat-note">10 starting ${ledgerNet >= 0 ? '+' : '-'} ${Math.abs(ledgerNet)} net ledger = ${balance}</div>
+        <div class="stat-value">${balance} cr</div>
+        <div class="stat-note">10 starting ${ledgerNet >= 0 ? '+' : '-'} ${Math.abs(ledgerNet)} net = ${balance}</div>
       </div>
-      <div class="card stat-card">
+      <div class="card stat-card" style="--stagger:1">
         <div class="stat-label">Earned Mentoring</div>
         <div class="stat-value delta-pos">+${earned}</div>
         <div class="stat-note">From completed sessions</div>
       </div>
-      <div class="card stat-card">
-        <div class="stat-label">Spent on Bookings</div>
+      <div class="card stat-card" style="--stagger:2">
+        <div class="stat-label">Spent Booking</div>
         <div class="stat-value delta-neg">-${spent}</div>
         <div class="stat-note">Across learner bookings</div>
       </div>
-      <div class="card stat-card">
+      <div class="card stat-card" style="--stagger:3">
         <div class="stat-label">Refunds Received</div>
         <div class="stat-value">+${refunded}</div>
-        <div class="stat-note">2-hour cancellation policy</div>
+        <div class="stat-note">2-hour cancellation rule</div>
       </div>
     `;
 
@@ -526,7 +545,7 @@
       els.walletLedgerContainer.innerHTML = `
         <div class="empty-state">
           <h3>No ${ui.ledgerTypeFilter === 'All' ? '' : `${escapeHtml(ui.ledgerTypeFilter)} `}ledger entries yet</h3>
-          <p>${escapeHtml(member.name)} starts with ${Seed.STARTING_CREDITS} credits. Book a session or complete a mentoring session to record transactions.</p>
+          <p>${escapeHtml(member.name)} starts with ${Seed.STARTING_CREDITS} credits. Book or complete a session to see entries.</p>
         </div>
       `;
       return;
@@ -649,7 +668,7 @@
     els.sessionsListContainer.innerHTML = `
       <div class="sessions-list">
         ${filtered
-          .map((booking) => {
+          .map((booking, idx) => {
             const mentor = Domain.getMemberById(ui.state, booking.mentorId);
             const refundInfo =
               booking.status === 'Booked' ? Domain.computeRefundPreview(booking, nowMs) : null;
@@ -668,7 +687,7 @@
             } else if (booking.status === 'Completed' && booking.rating === null) {
               actionsHtml = `
                 <div class="rating-controls">
-                  <span class="muted-text">Rate this session (1–5):</span>
+                  <span class="muted-text">Rate session (1–5):</span>
                   <div class="star-picker" role="group" aria-label="Select rating for ${escapeHtml(booking.skillTitle)}">
                     ${[1, 2, 3, 4, 5]
                       .map(
@@ -690,26 +709,26 @@
               `;
             } else if (booking.status === 'Completed' && booking.rating !== null) {
               actionsHtml = `
-                <div class="badge badge-open">Rated ${booking.rating}/5 ★ — Thank you!</div>
+                <div class="badge badge-open">Rated ${booking.rating}/5 ★</div>
                 <span class="muted-text">Ratings can only be submitted once.</span>
               `;
             } else if (booking.status === 'Cancelled') {
               actionsHtml = `
                 <span class="muted-text">
-                  Cancelled on ${escapeHtml(Domain.formatDateTime(booking.cancelledAtMs))} •
+                  Cancelled ${escapeHtml(Domain.formatDateTime(booking.cancelledAtMs))} •
                   Refunded <strong>${booking.refundAmount ?? 0} cr</strong>
                 </span>
               `;
             }
 
             return `
-              <article class="card session-card">
+              <article class="card session-card" style="--stagger:${Math.min(idx, 8)}">
                 <div class="session-card-top">
                   <div>
                     <div class="offer-badges" style="margin-bottom:6px">
                       <span class="badge ${statusBadgeClass(booking.status)}">${escapeHtml(booking.status)}</span>
                       <span class="badge badge-category">${escapeHtml(booking.category)}</span>
-                      <span class="badge badge-level">ID: ${escapeHtml(booking.id)}</span>
+                      <span class="badge badge-level">${escapeHtml(booking.id)}</span>
                     </div>
                     <h3 style="margin-bottom:4px">${escapeHtml(booking.skillTitle)}</h3>
                   </div>
@@ -796,7 +815,7 @@
 
   function renderDraftSlots() {
     if (ui.draftSlotsMs.length === 0) {
-      els.draftSlotsList.innerHTML = `<li class="muted-text">No slots added yet. Add at least 1 future time slot.</li>`;
+      els.draftSlotsList.innerHTML = `<li class="muted-text">No slots added yet. Add at least 1 future slot.</li>`;
       return;
     }
 
@@ -837,14 +856,14 @@
       els.mentorBookingsContainer.innerHTML = `
         <div class="empty-state">
           <h3>No learner bookings yet</h3>
-          <p>When learners book slots on ${escapeHtml(member.name)}'s offers, they will appear here sorted by start time.</p>
+          <p>Bookings made on ${escapeHtml(member.name)}'s offers will appear here sorted by start time.</p>
         </div>
       `;
     } else {
       els.mentorBookingsContainer.innerHTML = `
         <div class="sessions-list">
           ${mentorBookings
-            .map((booking) => {
+            .map((booking, idx) => {
               const learner = Domain.getMemberById(ui.state, booking.learnerId);
               const hasStarted = nowMs >= booking.startMs;
 
@@ -852,7 +871,7 @@
               if (booking.status === 'Booked') {
                 actionArea = `
                   <div class="muted-text">
-                    ${hasStarted ? 'Session has started — ready to complete and claim credits.' : `Starts ${escapeHtml(Domain.formatRelativeTimeUntil(booking.startMs, nowMs))} (cannot complete early).`}
+                    ${hasStarted ? 'Started — ready to complete &amp; claim credits.' : `Starts ${escapeHtml(Domain.formatRelativeTimeUntil(booking.startMs, nowMs))} (cannot complete early).`}
                   </div>
                   <button
                     type="button"
@@ -864,15 +883,15 @@
                 `;
               } else if (booking.status === 'Completed') {
                 actionArea = `
-                  <span class="badge badge-open">Completed (+${booking.creditCost} cr earned)</span>
-                  <span class="muted-text">${booking.rating ? `Learner rated ${booking.rating}/5 ★` : 'Awaiting learner rating'}</span>
+                  <span class="badge badge-open">Completed (+${booking.creditCost} cr)</span>
+                  <span class="muted-text">${booking.rating ? `Rated ${booking.rating}/5 ★` : 'Awaiting learner rating'}</span>
                 `;
               } else {
                 actionArea = `<span class="badge badge-full">Cancelled by Learner</span>`;
               }
 
               return `
-                <div class="card" style="padding:14px">
+                <div class="card" style="padding:14px;--stagger:${Math.min(idx, 8)}">
                   <div class="session-card-top">
                     <div>
                       <div class="offer-badges" style="margin-bottom:4px">
@@ -906,7 +925,7 @@
       els.mentorOffersContainer.innerHTML = `
         <div class="empty-state">
           <h3>No published offers yet</h3>
-          <p>Create a skill offer on the left to start mentoring peers and earning credits.</p>
+          <p>Publish a skill offer on the left to start mentoring peers.</p>
         </div>
       `;
     } else {
@@ -923,7 +942,7 @@
               </div>
             </div>
             <button type="button" class="btn btn-secondary btn-sm" data-quick-add-slot="${escapeHtml(offer.id)}">
-              + Add Tomorrow Slot
+              + Add Future Slot
             </button>
           </div>
         `
@@ -933,11 +952,18 @@
       els.mentorOffersContainer.querySelectorAll('[data-quick-add-slot]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const offerId = btn.dataset.quickAddSlot;
-          const tomorrowMs = Math.round((Date.now() + 24 * 60 * 60 * 1000) / 60000) * 60000;
+          const offer = ui.state.offers.find((o) => o.id === offerId);
+          let candidateMs = Math.round((Date.now() + 24 * 60 * 60 * 1000) / 60000) * 60000;
+          if (offer) {
+            const existingTimes = new Set(offer.slots.map((s) => s.startMs));
+            while (existingTimes.has(candidateMs)) {
+              candidateMs += 60 * 60 * 1000;
+            }
+          }
           const res = Domain.addSlotToOffer(ui.state, {
             mentorId: member.id,
             offerId,
-            startMs: tomorrowMs,
+            startMs: candidateMs,
             nowMs: Date.now(),
           });
           if (!res.ok) {
@@ -962,7 +988,7 @@
               <th>Mentor</th>
               <th>Completed</th>
               <th>Earned</th>
-              <th>Avg Rating</th>
+              <th>Rating</th>
             </tr>
           </thead>
           <tbody>
@@ -1020,16 +1046,12 @@
 
   function populateStaticDropdowns() {
     Seed.CATEGORIES.forEach((cat) => {
-      const opt1 = new Option(cat, cat);
-      const opt2 = new Option(cat, cat);
-      els.filterCategorySelect.add(opt1);
-      els.offerCategorySelect.add(opt2);
+      els.filterCategorySelect.add(new Option(cat, cat));
+      els.offerCategorySelect.add(new Option(cat, cat));
     });
     Seed.LEVELS.forEach((lvl) => {
-      const opt1 = new Option(lvl, lvl);
-      const opt2 = new Option(lvl, lvl);
-      els.filterLevelSelect.add(opt1);
-      els.offerLevelSelect.add(opt2);
+      els.filterLevelSelect.add(new Option(lvl, lvl));
+      els.offerLevelSelect.add(new Option(lvl, lvl));
     });
     els.offerSlotDatetime.value = toLocalDatetimeInputValue(Date.now() + 3 * 60 * 60 * 1000);
   }
@@ -1047,7 +1069,6 @@
   }
 
   function bindEvents() {
-    // Navigation Tabs & Hero Quick Jumps
     document.querySelectorAll('.nav-tab').forEach((btn) => {
       btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
@@ -1055,7 +1076,6 @@
       btn.addEventListener('click', () => switchView(btn.dataset.jump));
     });
 
-    // Member Switcher
     els.memberSwitcher.addEventListener('change', (e) => {
       const res = Domain.setActiveMember(ui.state, e.target.value);
       if (!res.ok) {
@@ -1063,6 +1083,7 @@
         return;
       }
       ui.state = res.state;
+      ui.lastKnownBalance = null;
       ui.selectedSlotId = null;
       ui.lastBookingConfirmation = null;
       ui.draftSlotsMs = [];
@@ -1072,15 +1093,13 @@
       renderAll();
     });
 
-    // Theme Toggle
-    els.themeToggleBtn.addEventListener('click', () => {
-      const current = document.documentElement.getAttribute('data-theme') || 'light';
-      applyTheme(current === 'dark' ? 'light' : 'dark');
+    els.themeSelect.addEventListener('change', (e) => {
+      applyTheme(e.target.value);
     });
 
-    // Reset Demo Data
     els.resetDemoBtn.addEventListener('click', () => {
       ui.state = Domain.resetState(Date.now());
+      ui.lastKnownBalance = null;
       ui.selectedOfferId = null;
       ui.selectedSlotId = null;
       ui.lastBookingConfirmation = null;
@@ -1092,7 +1111,6 @@
       renderAll();
     });
 
-    // Roll Number Modal
     els.rollBadgeBtn.addEventListener('click', () => {
       els.rollModalInput.value = ui.state.rollNumber || Seed.ROLL_NUMBER;
       if (typeof els.rollModal.showModal === 'function') {
@@ -1115,7 +1133,6 @@
       renderRollNumber();
     });
 
-    // Marketplace Simultaneous Filters
     els.filterSearchInput.addEventListener('input', (e) => {
       ui.filters.search = e.target.value;
       renderMarketplace();
@@ -1134,7 +1151,6 @@
     });
     els.clearFiltersBtn.addEventListener('click', clearMarketplaceFilters);
 
-    // Booking Module
     els.bookingOfferSelect.addEventListener('change', (e) => {
       ui.selectedOfferId = e.target.value;
       ui.selectedSlotId = null;
@@ -1144,7 +1160,6 @@
     });
     els.confirmBookingBtn.addEventListener('click', handleConfirmBooking);
 
-    // Wallet Module
     els.ledgerTypeFilter.addEventListener('change', (e) => {
       ui.ledgerTypeFilter = e.target.value;
       renderWallet();
@@ -1164,7 +1179,6 @@
       showToast(`Exported ledger CSV for ${member.name}.`, 'success');
     });
 
-    // Sessions Module
     document.querySelectorAll('#sessions-status-tabs .pill-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         ui.sessionsStatusFilter = btn.dataset.status;
@@ -1176,7 +1190,6 @@
       renderSessions();
     });
 
-    // Mentor Desk — Slot Builder & Create Offer
     els.addDraftSlotBtn.addEventListener('click', () => {
       const raw = els.offerSlotDatetime.value;
       if (!raw) {
@@ -1239,6 +1252,16 @@
       showToast(res.message, 'success');
       renderAll();
     });
+
+    // Keep relative time labels and 2h/start-time indicators fresh every 30s
+    if (typeof global.setInterval === 'function') {
+      global.setInterval(() => {
+        renderNavBadges();
+        if (ui.currentView === 'sessions') renderSessions();
+        if (ui.currentView === 'booking') renderBookingModule();
+        if (ui.currentView === 'mentor') renderMentorDesk();
+      }, 30000);
+    }
   }
 
   function cacheElements() {
@@ -1251,8 +1274,7 @@
     els.rollModalCancel = document.getElementById('roll-modal-cancel');
 
     els.memberSwitcher = document.getElementById('member-switcher');
-    els.themeToggleBtn = document.getElementById('theme-toggle-btn');
-    els.themeIcon = document.getElementById('theme-icon');
+    els.themeSelect = document.getElementById('theme-select');
     els.resetDemoBtn = document.getElementById('reset-demo-btn');
 
     els.navBalanceBadge = document.getElementById('nav-balance-badge');
