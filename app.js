@@ -105,9 +105,17 @@
     }
   }
 
+  function setSidebarOpen(isOpen) {
+    if (!els.sidebarAside || !els.sidebarBackdrop || !els.mobileMenuBtn) return;
+    els.sidebarAside.classList.toggle('open', isOpen);
+    els.sidebarBackdrop.hidden = !isOpen;
+    els.mobileMenuBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  }
+
   function switchView(viewName) {
     ui.currentView = viewName;
     clearInlineFeedback();
+    setSidebarOpen(false);
 
     document.querySelectorAll('.nav-tab').forEach((tab) => {
       tab.classList.toggle('active', tab.dataset.view === viewName);
@@ -1069,6 +1077,12 @@
   }
 
   function bindEvents() {
+    els.mobileMenuBtn?.addEventListener('click', () => {
+      const isOpen = els.sidebarAside.classList.contains('open');
+      setSidebarOpen(!isOpen);
+    });
+    els.sidebarBackdrop?.addEventListener('click', () => setSidebarOpen(false));
+
     document.querySelectorAll('.nav-tab').forEach((btn) => {
       btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
@@ -1265,6 +1279,10 @@
   }
 
   function cacheElements() {
+    els.sidebarAside = document.getElementById('sidebar-aside');
+    els.sidebarBackdrop = document.getElementById('sidebar-backdrop');
+    els.mobileMenuBtn = document.getElementById('mobile-menu-btn');
+
     els.headerRollNumber = document.getElementById('header-roll-number');
     els.heroRollNumber = document.getElementById('hero-roll-number');
     els.rollBadgeBtn = document.getElementById('roll-badge-btn');
