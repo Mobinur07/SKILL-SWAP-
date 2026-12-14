@@ -9,7 +9,7 @@
 
   const Seed = global.SkillSwapSeed;
   const Domain = global.SkillSwapDomain;
-  const VALID_THEMES = ['paper', 'sage', 'midnight', 'dusk'];
+  const VALID_THEMES = ['cobalt', 'emerald', 'obsidian', 'plum'];
 
   const ui = {
     state: null,
@@ -77,17 +77,19 @@
   }
 
   function normalizeTheme(raw) {
-    if (raw === 'light') return 'paper';
-    if (raw === 'dark') return 'midnight';
-    return VALID_THEMES.includes(raw) ? raw : 'paper';
+    if (raw === 'light' || raw === 'paper') return 'cobalt';
+    if (raw === 'sage') return 'emerald';
+    if (raw === 'dark' || raw === 'midnight') return 'obsidian';
+    if (raw === 'dusk') return 'plum';
+    return VALID_THEMES.includes(raw) ? raw : 'cobalt';
   }
 
   function initTheme() {
-    let saved = 'paper';
+    let saved = 'cobalt';
     try {
       saved = normalizeTheme(global.localStorage.getItem(Seed.THEME_STORAGE_KEY));
     } catch (_err) {
-      saved = 'paper';
+      saved = 'cobalt';
     }
     applyTheme(saved);
   }
