@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkillSwap — Peer Skill Exchange &amp; Time-Credit Platform</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Sticky Header & Navigation -->
+    <header class="top-header">
+      <div class="container header-inner">
+        <div class="brand-group">
+          <div class="brand-logo" aria-hidden="true">S</div>
+          <div>
+            <div class="brand-title-row">
+              <span class="brand-name">SkillSwap</span>
+              <button
+                type="button"
+                id="roll-badge-btn"
+                class="roll-pill"
+                title="Click to update Roll Number"
+                aria-label="Student Roll Number"
+              >
+                Roll No: <strong id="header-roll-number">[YOUR_ROLL_NUMBER]</strong>
+              </button>
+            </div>
+            <p class="brand-subtitle">Peer Skill Exchange &amp; Time-Credit Platform</p>
+          </div>
+        </div>
+
+        <div class="header-controls">
+          <div class="control-group">
+            <label for="member-switcher" class="sr-only">Switch Demo Member</label>
+            <span class="control-label">Active Member</span>
+            <select id="member-switcher" class="select-input member-select" aria-label="Switch Demo Member"></select>
+          </div>
+
+          <button type="button" id="theme-toggle-btn" class="btn btn-ghost btn-icon" aria-label="Toggle dark mode" title="Toggle Dark Mode">
+            <span id="theme-icon">🌙</span>
+          </button>
+
+          <button type="button" id="reset-demo-btn" class="btn btn-outline-danger btn-sm">
+            Reset Demo Data
+          </button>
+        </div>
+      </div>
+
+      <!-- Module Navigation Tabs -->
+      <nav class="main-nav" aria-label="Primary SkillSwap Modules">
+        <div class="container nav-tabs" id="nav-tabs">
+          <button type="button" class="nav-tab active" data-view="marketplace">
+            <span>1. Skill Marketplace</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="booking">
+            <span>2. Session Booking</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="wallet">
+            <span>3. Credit Wallet</span>
+            <span class="nav-badge" id="nav-balance-badge">0 cr</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="sessions">
+            <span>4. My Sessions</span>
+            <span class="nav-badge" id="nav-sessions-badge">0/3</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="mentor">
+            <span>5. Mentor Desk</span>
+            <span class="nav-badge badge-accent" id="nav-mentor-badge" hidden>0</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Global Toast & Feedback Banner -->
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+    <main class="container main-content">
+      <!-- Landing Hero & Active Member Snapshot -->
+      <section class="landing-hero" aria-label="Platform Overview and Roll Number">
+        <div class="hero-main">
+          <div class="hero-roll-banner">
+            <span class="hero-roll-label">STUDENT ROLL NUMBER</span>
+            <span class="hero-roll-value" id="hero-roll-number">[YOUR_ROLL_NUMBER]</span>
+          </div>
+          <h1 class="hero-title">Learn anything. Teach what you know. Trade time, not money.</h1>
+          <p class="hero-description">
+            Every SkillSwap member starts with <strong>10 time credits</strong>. Book 30 or 60-minute peer sessions (1–5 credits),
+            mentor others to earn credits, and track every credit movement in an auditable ledger.
+          </p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-primary" data-jump="marketplace">Browse Marketplace</button>
+            <button type="button" class="btn btn-secondary" data-jump="booking">Book a Slot</button>
+            <button type="button" class="btn btn-secondary" data-jump="mentor">Open Mentor Desk</button>
+          </div>
+        </div>
+
+        <aside class="hero-member-card" id="hero-member-card">
+          <!-- Populated dynamically by app.js -->
+        </aside>
+      </section>
+
+      <!-- Alert Banner for Inline Module Errors/Success -->
+      <div id="inline-feedback" class="inline-feedback" role="status" hidden></div>
+
+      <!-- MODULE 1: SKILL MARKETPLACE -->
+      <section id="view-marketplace" class="module-view active" aria-labelledby="marketplace-heading">
+        <div class="module-header">
+          <div>
+            <h2 id="marketplace-heading">Skill Marketplace</h2>
+            <p class="module-subtitle">Live search, category &amp; level filtering, and sorting across peer-led skill offers.</p>
+          </div>
+          <div class="results-counter" id="marketplace-count">Showing 0 offers</div>
+        </div>
+
+        <!-- Simultaneous Filters Toolbar -->
+        <div class="filter-bar card">
+          <div class="filter-field filter-search">
+            <label for="filter-search-input">Search Title or Mentor</label>
+            <input
+              type="search"
+              id="filter-search-input"
+              class="text-input"
+              placeholder="e.g., React, Maya, Spanish, Calculus..."
+            />
+          </div>
+          <div class="filter-field">
+            <label for="filter-category-select">Category</label>
+            <select id="filter-category-select" class="select-input">
+              <option value="All">All Categories</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="filter-level-select">Level</label>
+            <select id="filter-level-select" class="select-input">
+              <option value="All">All Levels</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="filter-sort-select">Sort By</label>
+            <select id="filter-sort-select" class="select-input">
+              <option value="rating_desc">Highest Rating</option>
+              <option value="rating_asc">Lowest Rating</option>
+              <option value="cost_asc">Credit Cost: Low to High</option>
+              <option value="cost_desc">Credit Cost: High to Low</option>
+            </select>
+          </div>
+          <div class="filter-actions">
+            <button type="button" id="clear-filters-btn" class="btn btn-ghost btn-sm">Clear</button>
+          </div>
+        </div>
+
+        <!-- Optional Polish: Category-Based Recommendations -->
+        <div id="recommendations-strip" class="recommendations-strip"></div>
+
+        <!-- Offers Grid -->
+        <div id="marketplace-grid" class="offers-grid"></div>
+      </section>
+
+      <!-- MODULE 2: SESSION BOOKING -->
+      <section id="view-booking" class="module-view" aria-labelledby="booking-heading" hidden>
+        <div class="module-header">
+          <div>
+            <h2 id="booking-heading">Session Booking</h2>
+            <p class="module-subtitle">Select an offer and reserve one open time slot over the next 7 days.</p>
+          </div>
+        </div>
+
+        <div class="booking-layout">
+          <div class="card booking-offer-panel">
+            <div class="form-group">
+              <label for="booking-offer-select">Choose Skill Offer</label>
+              <select id="booking-offer-select" class="select-input"></select>
+            </div>
+            <div id="booking-offer-details" class="booking-offer-details"></div>
+          </div>
+
+          <div class="card booking-slots-panel">
+            <div class="slots-panel-header">
+              <div>
+                <h3>Upcoming Time Slots</h3>
+                <p class="muted-text">Each slot can be taken by one learner only. Past &amp; taken slots are blocked.</p>
+              </div>
+              <div class="learner-guard-summary" id="booking-guard-summary"></div>
+            </div>
+
+            <div id="booking-slots-list" class="slots-list"></div>
+
+            <div class="booking-confirm-bar">
+              <div id="booking-selection-preview" class="muted-text">Select a time slot above to book.</div>
+              <button type="button" id="confirm-booking-btn" class="btn btn-primary" disabled>
+                Confirm Booking
+              </button>
+            </div>
+
+            <div id="booking-confirmation-card" class="booking-confirmation" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODULE 3: CREDIT WALLET -->
+      <section id="view-wallet" class="module-view" aria-labelledby="wallet-heading" hidden>
+        <div class="module-header">
+          <div>
+            <h2 id="wallet-heading">Credit Wallet &amp; Ledger</h2>
+            <p class="module-subtitle">Single-source-of-truth balance: 10 starting credits + sum of all ledger entries.</p>
+          </div>
+          <button type="button" id="export-csv-btn" class="btn btn-secondary btn-sm">
+            Export Ledger CSV
+          </button>
+        </div>
+
+        <div id="wallet-summary-cards" class="stats-grid"></div>
+
+        <div class="card ledger-card">
+          <div class="ledger-toolbar">
+            <h3>Transaction History Ledger</h3>
+            <div class="ledger-filters">
+              <label for="ledger-type-filter" class="sr-only">Filter Ledger Type</label>
+              <select id="ledger-type-filter" class="select-input select-sm">
+                <option value="All">All Transactions</option>
+                <option value="booking">Booking (-)</option>
+                <option value="refund">Refund (+)</option>
+                <option value="earning">Earning (+)</option>
+              </select>
+            </div>
+          </div>
+          <div id="wallet-ledger-container"></div>
+        </div>
+      </section>
+
+      <!-- MODULE 4: MY SESSIONS -->
+      <section id="view-sessions" class="module-view" aria-labelledby="sessions-heading" hidden>
+        <div class="module-header">
+          <div>
+            <h2 id="sessions-heading">My Sessions</h2>
+            <p class="module-subtitle">Manage active bookings, apply the 2-hour refund policy, and rate completed sessions.</p>
+          </div>
+          <div class="session-controls">
+            <div class="pill-tabs" id="sessions-status-tabs">
+              <button type="button" class="pill-tab active" data-status="All">All</button>
+              <button type="button" class="pill-tab" data-status="Booked">Booked</button>
+              <button type="button" class="pill-tab" data-status="Completed">Completed</button>
+              <button type="button" class="pill-tab" data-status="Cancelled">Cancelled</button>
+            </div>
+            <button type="button" id="toggle-calendar-view-btn" class="btn btn-secondary btn-sm">
+              Calendar View
+            </button>
+          </div>
+        </div>
+
+        <div id="sessions-policy-banner" class="info-banner">
+          <strong>2-Hour Cancellation Rule:</strong> Cancel at least 2 hours before start for a <strong>100% full refund</strong>.
+          Cancelling within 2 hours of start gives a <strong>50% refund (rounded down)</strong>.
+        </div>
+
+        <div id="sessions-list-container"></div>
+      </section>
+
+      <!-- MODULE 5: MENTOR DESK -->
+      <section id="view-mentor" class="module-view" aria-labelledby="mentor-heading" hidden>
+        <div class="module-header">
+          <div>
+            <h2 id="mentor-heading">Mentor Desk</h2>
+            <p class="module-subtitle">Publish new skill offers, add future slots, and mark started sessions completed to earn credits.</p>
+          </div>
+        </div>
+
+        <div class="mentor-layout">
+          <!-- Create New Skill Offer Form -->
+          <div class="card mentor-create-card">
+            <h3>Create New Skill Offer</h3>
+            <form id="create-offer-form" novalidate>
+              <div class="form-group">
+                <label for="offer-title-input">Skill Title *</label>
+                <input type="text" id="offer-title-input" class="text-input" placeholder="e.g., Intro to Python Scripting" required />
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="offer-category-select">Category *</label>
+                  <select id="offer-category-select" class="select-input" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="offer-level-select">Level *</label>
+                  <select id="offer-level-select" class="select-input" required></select>
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="offer-duration-select">Duration *</label>
+                  <select id="offer-duration-select" class="select-input" required>
+                    <option value="30">30 minutes</option>
+                    <option value="60" selected>60 minutes</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="offer-cost-input">Credit Cost (1–5) *</label>
+                  <input type="number" id="offer-cost-input" class="text-input" min="1" max="5" step="1" value="2" required />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="offer-description-input">Short Description</label>
+                <textarea id="offer-description-input" class="text-input textarea-input" rows="2" placeholder="What learners will build or practice..."></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="offer-slot-datetime">Upcoming Time Slots * (at least 1 future slot)</label>
+                <div class="slot-builder-row">
+                  <input type="datetime-local" id="offer-slot-datetime" class="text-input" />
+                  <button type="button" id="add-draft-slot-btn" class="btn btn-secondary btn-sm">Add Slot</button>
+                </div>
+                <div class="quick-slot-presets">
+                  <span class="muted-text">Quick add:</span>
+                  <button type="button" class="chip-btn" data-offset-hours="3">+3 hours</button>
+                  <button type="button" class="chip-btn" data-offset-hours="24">+1 day</button>
+                  <button type="button" class="chip-btn" data-offset-hours="72">+3 days</button>
+                </div>
+                <ul id="draft-slots-list" class="draft-slots-list"></ul>
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-block">Publish Skill Offer</button>
+            </form>
+          </div>
+
+          <!-- Incoming Bookings Sorted by Start Time -->
+          <div class="mentor-right-column">
+            <div class="card">
+              <div class="card-section-header">
+                <div>
+                  <h3>Bookings on Your Offers</h3>
+                  <p class="muted-text">Sorted by start time. Mark sessions completed after their scheduled start time.</p>
+                </div>
+              </div>
+              <div id="mentor-bookings-container"></div>
+            </div>
+
+            <div class="card">
+              <h3>Your Published Offers</h3>
+              <div id="mentor-offers-container"></div>
+            </div>
+
+            <!-- Optional Polish: Top Mentors Leaderboard -->
+            <div class="card">
+              <h3>Top Mentors Leaderboard</h3>
+              <p class="muted-text">Ranked by completed mentoring sessions and average rating.</p>
+              <div id="mentor-leaderboard-container"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Roll Number Quick Edit Modal -->
+    <dialog id="roll-modal" class="modal-dialog" aria-labelledby="roll-modal-title">
+      <form id="roll-modal-form" method="dialog" class="modal-card">
+        <h3 id="roll-modal-title">Update Displayed Roll Number</h3>
+        <p class="muted-text">This updates the roll number shown in the header and landing hero (persisted in localStorage).</p>
+        <div class="form-group">
+          <label for="roll-modal-input">Roll Number</label>
+          <input type="text" id="roll-modal-input" class="text-input" placeholder="[YOUR_ROLL_NUMBER]" required />
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="roll-modal-cancel" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Roll Number</button>
+        </div>
+      </form>
+    </dialog>
+  </div>
+
+  <script defer src="seed.js"></script>
+  <script defer src="domain.js"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>
